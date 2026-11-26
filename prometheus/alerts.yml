@@ -99,6 +99,20 @@ spec:
         description: "Container hit its memory limit and was killed (exit 137). Check usage against the limit before just raising it."
         runbook: "see docs/runbooks/oomkilled-pods.md"
 
+    - alert: ImagePullBackOff
+      # waiting reason comes from kube-state-metrics. Split out from
+      # KubePodNotReady because the fix is registry side (tag, pull secret,
+      # rate limit), not scheduling, and the two got triaged the same way
+      # for too long.
+      expr: kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull"} == 1
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} cannot pull its image"
+        description: "Container {{ $labels.container }} stuck in {{ $labels.reason }} for 10m. Check the image tag, the pull secret in this namespace, and registry rate limits."
+        runbook: "see docs/runbooks/image-pull-failures.md"
+
     - alert: KubePodNotReady
       expr: sum by(namespace, pod) (kube_pod_status_phase{phase=~"Pending|Unknown"}) > 0
       for: 15m

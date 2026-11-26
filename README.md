@@ -17,6 +17,7 @@ docs/runbooks/
   pod-crashlooping.md
   disk-pressure.md
   oomkilled-pods.md
+  image-pull-failures.md
 ```
 
 ## Apply
@@ -42,5 +43,6 @@ Thresholds I settled on after on-call:
 - Memory 90% / 10m  - memory doesn't lie; if it's pinned at 90 the box is about to OOM something.
 - Disk warns at 15% free *and* trending to full in 4h (`predict_linear`). A static threshold alone pages on nodes that sit at 12% free for months.
 - CrashLoop alert needs 3+ restarts in 15m sustained 10m - filters out the single bad deploy that fixes itself on retry.
+- ImagePullBackOff gets its own alert at 10m instead of riding on KubePodNotReady. A pod that cannot pull is a registry or config problem (bad tag, missing pull secret, rate limit), not a scheduling one, and lumping them together sent me to the wrong fix more than once. 10m filters out slow first pulls on fresh nodes.
 - OOMKilled fires on a single kill, on purpose. A container that gets OOM killed once and recovers still has a limit problem, and it will do it again under load. The runbook covers telling an undersized limit apart from a leak.
 - NodeDown inhibits the pod alerts so one dead node doesn't spam.
